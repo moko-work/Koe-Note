@@ -1,0 +1,112 @@
+name: Build KoeNote
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release名（例: ver.01、空欄なら公開しない）"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch runtime and models
+        run: sh scripts/fetch-tts.sh
+
+      - name: Make app icon
+        run: python3 scripts/make-icon.py
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          xcodebuild \
+            -project KoeNote.xcodeproj \
+            -scheme KoeNote \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Package IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/KoeNote.app"
+          for file in \
+            "$APP/engine/index.html" \
+            "$APP/engine/engine.mjs" \
+            "$APP/engine/js/tts.mjs" \
+            "$APP/engine/js/yomi.mjs" \
+            "$APP/engine/LICENSE-chibi-runtime" \
+            "$APP/models/chibi-tts-int4.gguf" \
+            "$APP/models/chibi-yomi-int4.gguf" \
+            "$APP/models/words.tsv"; do
+            if [ ! -f "$file" ]; then
+              echo "同梱ファイルがありません: $file"
+              find "$APP" -maxdepth 3 | sort
+              exit 1
+            fi
+          done
+          if ! find "$APP/engine/dist" -name '*.wasm' | grep -q .; then
+            echo "同梱ファイルがありません: $APP/engine/dist のwasm"
+            find "$APP" -maxdepth 3 | sort
+            exit 1
+          fi
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          cp icon/AppIcon*.png Payload/KoeNote.app/
+          cp icon/AppIcon1024x1024.png Payload/KoeNote.app/iTunesArtwork
+          cp icon/AppIcon1024x1024.png iTunesArtwork
+          python3 - <<'PYEOF'
+          import plistlib
+          path = "Payload/KoeNote.app/Info.plist"
+          with open(path, "rb") as f:
+              info = plistlib.load(f)
+          files = ["AppIcon60x60", "AppIcon76x76", "AppIcon83.5x83.5", "AppIcon1024x1024"]
+          for key in ["CFBundleIcons", "CFBundleIcons~ipad"]:
+              icons = info.get(key, {})
+              primary = icons.get("CFBundlePrimaryIcon", {})
+              primary["CFBundleIconName"] = "AppIcon"
+              primary["CFBundleIconFiles"] = files
+              icons["CFBundlePrimaryIcon"] = primary
+              info[key] = icons
+          info["CFBundleIconName"] = "AppIcon"
+          info["CFBundleIconFiles"] = files
+          info["UIBackgroundModes"] = ["audio"]
+          info["UIFileSharingEnabled"] = True
+          info["LSSupportsOpeningDocumentsInPlace"] = True
+          with open(path, "wb") as f:
+              plistlib.dump(info, f)
+          PYEOF
+          zip -qry KoeNote-unsigned.ipa Payload iTunesArtwork
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: KoeNote-unsigned-ipa
+          path: KoeNote-unsigned.ipa
+
+      - name: Publish release
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.version }}
+        run: |
+          gh release create "$RELEASE_TAG" KoeNote-unsigned.ipa \
+            --target "$GITHUB_SHA" \
+            --title "KoeNote $RELEASE_TAG" \
+            --generate-notes \
+          || gh release upload "$RELEASE_TAG" KoeNote-unsigned.ipa --clobber
