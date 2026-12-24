@@ -1,5 +1,11 @@
 import SwiftUI
 
+// タブバーの高さと、中央マイクの突出分まで含めた下部余白
+enum TabBarLayout {
+    static let barHeight: CGFloat = 64
+    static let contentBottomMargin: CGFloat = 140
+}
+
 enum AppTab: String, CaseIterable {
     case readAloud
     case voice
@@ -40,7 +46,12 @@ struct RootView: View {
             page(.memo) { MemoList(path: $memoPath) }
             page(.settings) { SettingsView() }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if memoPath.isEmpty {
+                tabBar
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: memoPath.isEmpty)
         .fullScreenCover(isPresented: $showingRecorder, onDismiss: {
             if let id = finishedMemoID {
                 finishedMemoID = nil

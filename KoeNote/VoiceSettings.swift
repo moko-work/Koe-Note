@@ -79,6 +79,7 @@ struct VoiceSettingsView: View {
                 }
             }
             .listStyle(.plain)
+            .contentMargins(.bottom, TabBarLayout.contentBottomMargin, for: .scrollContent)
             .navigationTitle("ボイス設定")
         }
         .onAppear { engine.start() }

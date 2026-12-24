@@ -19,11 +19,6 @@ struct RecordingView: View {
             }
             .navigationTitle("録音")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("キャンセル") { confirmingCancel = true }
-                }
-            }
             .confirmationDialog(
                 "録音を破棄しますか？",
                 isPresented: $confirmingCancel,
@@ -172,19 +167,20 @@ struct RecordingView: View {
                         .frame(width: 32, height: 32)
                 }
             }
-            .accessibilityLabel("完了")
+            .accessibilityLabel("終了して保存")
 
             Spacer()
 
             Button {
-                finish()
+                confirmingCancel = true
             } label: {
-                Image(systemName: "checkmark")
-                    .font(.title2.weight(.semibold))
+                Image(systemName: "trash")
+                    .font(.title2)
+                    .foregroundStyle(.red)
                     .frame(width: 56, height: 56)
                     .background(Color.subtleBackground, in: Circle())
             }
-            .accessibilityLabel("完了")
+            .accessibilityLabel("破棄")
         }
         .padding(.horizontal, 36)
         .padding(.vertical, 16)

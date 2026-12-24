@@ -95,6 +95,7 @@ struct MemoList: View {
                         }
                     }
                     .listStyle(.plain)
+                    .contentMargins(.bottom, TabBarLayout.contentBottomMargin, for: .scrollContent)
                 }
             }
             .navigationTitle("メモ")
@@ -264,7 +265,8 @@ struct MemoList: View {
             .disabled(selection.isEmpty)
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 12 + TabBarLayout.barHeight)
         .background(.bar)
     }
 

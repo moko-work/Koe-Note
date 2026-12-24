@@ -46,6 +46,7 @@ struct SettingsView: View {
                 appearanceSection
                 aboutSection
             }
+            .contentMargins(.bottom, TabBarLayout.contentBottomMargin, for: .scrollContent)
             .navigationTitle("設定")
         }
         .sheet(isPresented: $showingRestore) {
@@ -353,6 +354,7 @@ private struct HelpView: View {
             Label("モデルは初回だけダウンロード", systemImage: "arrow.down.circle")
             Label("大事なメモは書き出し・バックアップを", systemImage: "square.and.arrow.up")
         }
+        .contentMargins(.bottom, TabBarLayout.contentBottomMargin, for: .scrollContent)
         .navigationTitle("使い方")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -385,6 +387,7 @@ private struct ReferencesView: View {
                 }
             }
         }
+        .contentMargins(.bottom, TabBarLayout.contentBottomMargin, for: .scrollContent)
         .navigationTitle("参考リポジトリ")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -401,6 +404,7 @@ private struct LicenseView: View {
                 Text("文字起こしモデルの重みは OpenAI Whisper のモデルを変換したものです。")
             }
         }
+        .contentMargins(.bottom, TabBarLayout.contentBottomMargin, for: .scrollContent)
         .navigationTitle("ライセンス")
         .navigationBarTitleDisplayMode(.inline)
     }

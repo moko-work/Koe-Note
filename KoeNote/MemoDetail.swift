@@ -114,6 +114,7 @@ struct MemoDetail: View {
                 }
             }
             .listStyle(.plain)
+            .contentMargins(.bottom, 16, for: .scrollContent)
         }
         .safeAreaInset(edge: .bottom) { playerBar(memo) }
         .toolbar {

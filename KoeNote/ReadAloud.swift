@@ -27,6 +27,7 @@ struct ReadAloudView: View {
                     historySection
                 }
                 .listStyle(.plain)
+                .contentMargins(.bottom, TabBarLayout.contentBottomMargin, for: .scrollContent)
                 .scrollDismissesKeyboard(.interactively)
                 .toolbar {
                     ToolbarItemGroup(placement: .keyboard) {
