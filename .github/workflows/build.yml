@@ -43,6 +43,8 @@ jobs:
             build
 
       - name: Package IPA
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
         run: |
           APP="build/Build/Products/Release-iphoneos/KoeNote.app"
           for file in \
@@ -71,6 +73,7 @@ jobs:
           cp icon/AppIcon1024x1024.png Payload/KoeNote.app/iTunesArtwork
           cp icon/AppIcon1024x1024.png iTunesArtwork
           python3 - <<'PYEOF'
+          import os
           import plistlib
           path = "Payload/KoeNote.app/Info.plist"
           with open(path, "rb") as f:
@@ -88,6 +91,9 @@ jobs:
           info["UIBackgroundModes"] = ["audio"]
           info["UIFileSharingEnabled"] = True
           info["LSSupportsOpeningDocumentsInPlace"] = True
+          version = os.environ.get("RELEASE_VERSION", "").strip()
+          if version:
+              info["CFBundleShortVersionString"] = version
           with open(path, "wb") as f:
               plistlib.dump(info, f)
           PYEOF
