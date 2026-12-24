@@ -9,14 +9,7 @@ struct KoeNoteApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                MemoList()
-                    .tabItem { Label("メモ", systemImage: "note.text") }
-                ReadAloudView()
-                    .tabItem { Label("読み上げ", systemImage: "speaker.wave.2") }
-                SettingsView()
-                    .tabItem { Label("設定", systemImage: "gearshape") }
-            }
+            RootView()
             .tint((ThemeColor(rawValue: themeColor) ?? .orange).color)
             .preferredColorScheme(Appearance.colorScheme(appearance))
             .environmentObject(store)

@@ -1,10 +1,10 @@
 import SwiftUI
 
 struct RecordingView: View {
+    @ObservedObject var recorder: Recorder
     let onFinish: (Memo?) -> Void
     @EnvironmentObject private var store: Store
     @Environment(\.dismiss) private var dismiss
-    @StateObject private var recorder = Recorder()
     @State private var started = false
     @State private var confirmingCancel = false
 

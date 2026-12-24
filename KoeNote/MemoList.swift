@@ -3,16 +3,17 @@ import UniformTypeIdentifiers
 
 struct MemoList: View {
     @EnvironmentObject private var store: Store
+    @Binding var path: [UUID]
     @AppStorage("sortOrder") private var sortOrder = "updated"
-    @State private var path: [UUID] = []
     @State private var searchText = ""
-    @State private var showingRecorder = false
     @State private var showingImporter = false
+    @State private var editMode: EditMode = .inactive
+    @State private var selection: Set<UUID> = []
+    @State private var confirmingDeleteSelected = false
     @State private var pendingDelete: Memo?
     @State private var renaming: Memo?
     @State private var renameText = ""
     @State private var shareURL: URL?
-    @State private var finishedMemoID: UUID?
     @State private var errorText: String?
 
     private var memos: [Memo] {
@@ -39,7 +40,7 @@ struct MemoList: View {
                             : "検索条件に合うメモはありません")
                     )
                 } else {
-                    List {
+                    List(selection: $selection) {
                         if !store.jobs.isEmpty {
                             Section("処理待ち \(store.jobs.count)件") {
                                 ForEach(store.jobs) { job in
@@ -99,6 +100,18 @@ struct MemoList: View {
             .navigationTitle("メモ")
             .searchable(text: $searchText, prompt: "メモを検索")
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showingImporter = true
+                    } label: {
+                        Label("ファイルを読み込む", systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(editMode.isEditing)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    EditButton()
+                        .disabled(memos.isEmpty)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Picker("並び替え", selection: $sortOrder) {
@@ -108,21 +121,19 @@ struct MemoList: View {
                     } label: {
                         Label("並び替え", systemImage: "arrow.up.arrow.down")
                     }
+                    .disabled(editMode.isEditing)
                 }
             }
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            .environment(\.editMode, $editMode)
+            .onChange(of: editMode) { _, mode in
+                if !mode.isEditing { selection = [] }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if editMode.isEditing { deleteBar }
+            }
             .navigationDestination(for: UUID.self) { id in
                 MemoDetail(memoID: id)
             }
-        }
-        .fullScreenCover(isPresented: $showingRecorder, onDismiss: {
-            if let id = finishedMemoID {
-                finishedMemoID = nil
-                path = [id]
-            }
-        }) {
-            RecordingView { memo in finishedMemoID = memo?.id }
-                .environmentObject(store)
         }
         .sheet(isPresented: $showingImporter) {
             DocumentPicker(
@@ -149,6 +160,20 @@ struct MemoList: View {
                 pendingDelete = nil
             }
             Button("キャンセル", role: .cancel) { pendingDelete = nil }
+        } message: {
+            Text("音声と文字起こしが削除されます。取り消せません。")
+        }
+        .confirmationDialog(
+            "選択した\(selection.count)件を削除しますか？",
+            isPresented: $confirmingDeleteSelected,
+            titleVisibility: .visible
+        ) {
+            Button("削除", role: .destructive) {
+                for id in selection { store.deleteMemo(id) }
+                selection = []
+                editMode = .inactive
+            }
+            Button("キャンセル", role: .cancel) {}
         } message: {
             Text("音声と文字起こしが削除されます。取り消せません。")
         }
@@ -224,33 +249,22 @@ struct MemoList: View {
         }
     }
 
-    private var bottomBar: some View {
-        HStack(alignment: .center) {
-            Button {
-                showingImporter = true
-            } label: {
-                Image(systemName: "square.and.arrow.down")
-                    .font(.title3)
-                    .frame(width: 52, height: 52)
-            }
-            .accessibilityLabel("ファイルを読み込む")
+    private var deleteBar: some View {
+        HStack {
+            Text(selection.isEmpty ? "メモを選択" : "\(selection.count)件を選択中")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             Spacer()
-            Button {
-                showingRecorder = true
+            Button(role: .destructive) {
+                confirmingDeleteSelected = true
             } label: {
-                Image(systemName: "mic.fill")
-                    .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 76, height: 76)
-                    .background(Color.themeAccent, in: Circle())
-                    .shadow(color: Color.themeAccent.opacity(0.35), radius: 10, y: 4)
+                Label("削除", systemImage: "trash").lineLimit(1)
             }
-            .accessibilityLabel("録音を開始")
-            Spacer()
-            Color.clear.frame(width: 52, height: 52)
+            .disabled(selection.isEmpty)
         }
-        .padding(.horizontal, 28)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
         .background(.bar)
     }
 
