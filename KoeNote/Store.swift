@@ -10,23 +10,23 @@ final class Store: ObservableObject {
     private var isProcessingQueue = false
     private var queueTask: Task<Void, Never>?
 
-    static var documentsURL: URL {
+    nonisolated static var documentsURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
 
-    static var memosURL: URL {
+    nonisolated static var memosURL: URL {
         documentsURL.appendingPathComponent("Memos", isDirectory: true)
     }
 
-    static var readAloudURL: URL {
+    nonisolated static var readAloudURL: URL {
         documentsURL.appendingPathComponent("読み上げ", isDirectory: true)
     }
 
-    static var exportsURL: URL {
+    nonisolated static var exportsURL: URL {
         documentsURL.appendingPathComponent("書き出し", isDirectory: true)
     }
 
-    private static var readHistoryURL: URL {
+    private nonisolated static var readHistoryURL: URL {
         documentsURL.appendingPathComponent("read-history.json")
     }
 
@@ -293,7 +293,7 @@ final class Store: ObservableObject {
         try? data.write(to: Self.readHistoryURL, options: .atomic)
     }
 
-    private static func loadMemos() -> [Memo] {
+    private nonisolated static func loadMemos() -> [Memo] {
         let fileManager = FileManager.default
         guard let directories = try? fileManager.contentsOfDirectory(
             at: memosURL,
@@ -316,7 +316,7 @@ final class Store: ObservableObject {
         return loaded.sorted { $0.updatedAt > $1.updatedAt }
     }
 
-    private static func loadReadHistory() -> [ReadItem] {
+    private nonisolated static func loadReadHistory() -> [ReadItem] {
         guard let data = try? Data(contentsOf: readHistoryURL) else { return [] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -324,7 +324,7 @@ final class Store: ObservableObject {
         return items.sorted { $0.createdAt > $1.createdAt }
     }
 
-    private static func folderBytes(_ url: URL) -> Int64 {
+    private nonisolated static func folderBytes(_ url: URL) -> Int64 {
         guard let enumerator = FileManager.default.enumerator(
             at: url,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],

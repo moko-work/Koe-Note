@@ -45,22 +45,22 @@ final class TranscriptionService: ObservableObject {
         speakerState = Self.folderHasFiles(Self.speakerFolder) ? "準備完了" : "未ダウンロード"
     }
 
-    static var downloadBase: URL {
+    nonisolated static var downloadBase: URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         return support.appendingPathComponent("KoeNote", isDirectory: true)
     }
 
-    private static var speakerFolder: URL {
+    private nonisolated static var speakerFolder: URL {
         downloadBase
             .appendingPathComponent("models/argmaxinc/speakerkit-coreml", isDirectory: true)
     }
 
-    private static func modelFolder(_ model: WhisperModel) -> URL {
+    private nonisolated static func modelFolder(_ model: WhisperModel) -> URL {
         downloadBase
             .appendingPathComponent("models/argmaxinc/whisperkit-coreml/openai_whisper-\(model.variant)", isDirectory: true)
     }
 
-    private static func folderHasFiles(_ url: URL) -> Bool {
+    private nonisolated static func folderHasFiles(_ url: URL) -> Bool {
         guard let enumerator = FileManager.default.enumerator(
             at: url,
             includingPropertiesForKeys: [.isRegularFileKey],
@@ -76,7 +76,7 @@ final class TranscriptionService: ObservableObject {
         return false
     }
 
-    private static func folderBytes(_ url: URL) -> Int64 {
+    private nonisolated static func folderBytes(_ url: URL) -> Int64 {
         guard let enumerator = FileManager.default.enumerator(
             at: url,
             includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
@@ -179,13 +179,14 @@ final class TranscriptionService: ObservableObject {
             wordTimestamps: true,
             chunkingStrategy: .vad
         )
+        let overallProgress = kit.progress
         let results: [TranscriptionResult]
         do {
             results = try await kit.transcribe(
                 audioPath: url.path,
                 decodeOptions: options,
-                callback: { transcriptionProgress in
-                    let fraction = 0.05 + min(max(Double(transcriptionProgress.fractionCompleted), 0), 1) * (diarize ? 0.7 : 0.9)
+                callback: { _ in
+                    let fraction = 0.05 + min(max(overallProgress.fractionCompleted, 0), 1) * (diarize ? 0.7 : 0.9)
                     Task { @MainActor in
                         progress(fraction, "文字起こし中")
                     }
@@ -301,23 +302,23 @@ final class TranscriptionService: ObservableObject {
         isLoadingSpeaker = true
         defer { isLoadingSpeaker = false }
         try FileManager.default.createDirectory(at: Self.downloadBase, withIntermediateDirectories: true)
-        let kit = try await SpeakerKit(PyannoteConfig(downloadBase: Self.downloadBase))
+        let kit = try await SpeakerKit(PyannoteConfig(downloadBase: Self.downloadBase.path))
         speakerKit = kit
         return kit
     }
 
-    private static func audioDuration(_ url: URL) async -> Double? {
+    private nonisolated static func audioDuration(_ url: URL) async -> Double? {
         let asset = AVURLAsset(url: url)
         guard let duration = try? await asset.load(.duration) else { return nil }
         let seconds = duration.seconds
         return seconds.isFinite && seconds > 0 ? seconds : nil
     }
 
-    private static func cleaned(_ text: String) -> String {
+    private nonisolated static func cleaned(_ text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func plainSegments(_ results: [TranscriptionResult], duration: Double?) -> [Segment] {
+    private nonisolated static func plainSegments(_ results: [TranscriptionResult], duration: Double?) -> [Segment] {
         var segments: [Segment] = []
         for result in results {
             for segment in result.segments {
@@ -334,7 +335,7 @@ final class TranscriptionService: ObservableObject {
         return segments.sorted { $0.start < $1.start }
     }
 
-    private static func speakerSegments(
+    private nonisolated static func speakerSegments(
         _ speakerSegments: [[SpeakerSegment]],
         duration: Double?
     ) -> (segments: [Segment], speakers: [Speaker]) {
