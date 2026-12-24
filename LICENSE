@@ -1,0 +1,19 @@
+KoeNote License
+
+Copyright (c) 2026 moko-work
+
+You may download, build, install, and use KoeNote for personal use.
+You may modify KoeNote for your own personal use.
+
+Without prior written permission from the copyright holder, you may not
+redistribute KoeNote, in whole or in part, whether in source code form,
+as a built app (including IPA files), or in modified form. This includes
+reposting, mirroring, and providing it to third parties, whether for a fee
+or free of charge, and whether for commercial or non-commercial purposes.
+
+KoeNote is provided "as is", without warranty of any kind. The copyright
+holder is not liable for any damages arising from the use of KoeNote.
+
+Third-party components used by KoeNote (such as WhisperKit, SpeakerKit,
+pyannote models, Whisper models, chibi-tts, chibi-yomi, and chibi-runtime)
+are subject to their own respective licenses, as noted in the README.
