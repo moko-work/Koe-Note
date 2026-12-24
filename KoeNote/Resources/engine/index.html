@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>KoeNote Engine</title></head>
+<body>
+<script>
+// WKWebViewではカスタムスキームへのfetchが失敗するため、XMLHttpRequestで取得してResponseに包み直す
+(function () {
+  var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = function (input, init) {
+    var url = new URL(typeof input === "string" ? input : (input.url || input.href), window.location.href);
+    if (url.protocol !== "koe:") {
+      if (nativeFetch) return nativeFetch(input, init);
+      return Promise.reject(new Error("fetch is not available"));
+    }
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url.href, true);
+      xhr.responseType = "arraybuffer";
+      xhr.onload = function () {
+        var ok = xhr.status === 0 || (xhr.status >= 200 && xhr.status < 300);
+        if (!ok || !xhr.response) {
+          reject(new Error("load failed"));
+          return;
+        }
+        var type = xhr.getResponseHeader("Content-Type") || "application/octet-stream";
+        // wasmのストリーミング初期化は避け、arrayBuffer経由の確実な初期化に寄せる
+        if (url.pathname.endsWith(".wasm")) type = "application/octet-stream";
+        resolve(new Response(xhr.response, {
+          status: 200,
+          headers: {
+            "Content-Type": type,
+            "Content-Length": String(xhr.response.byteLength)
+          }
+        }));
+      };
+      xhr.onerror = function () { reject(new Error("load failed")); };
+      xhr.send();
+    });
+  };
+  // モジュール読み込み自体の失敗もSwift側へ知らせる
+  window.addEventListener("error", function () {
+    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.koe) {
+      window.webkit.messageHandlers.koe.postMessage({ type: "bootError", stage: "エンジンの読み込み" });
+    }
+  }, true);
+})();
+</script>
+<script type="module" src="engine.mjs"></script>
+</body>
+</html>

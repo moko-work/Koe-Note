@@ -1,0 +1,17 @@
+# ビルド時に取得するランタイムとモデル
+KoeNote/Resources/engine/js/
+KoeNote/Resources/engine/dist/
+KoeNote/Resources/engine/LICENSE-chibi-runtime
+KoeNote/Resources/models/*
+!KoeNote/Resources/models/.gitkeep
+build/
+DerivedData/
+.build/
+Payload/
+*.ipa
+*.xcodeproj
+*.xcworkspace
+iTunesArtwork
+icon/*.png
+KoeNote/Assets.xcassets/AppIcon.appiconset/*.png
+.DS_Store
