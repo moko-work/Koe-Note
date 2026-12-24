@@ -56,6 +56,23 @@ enum Importer {
         let duration = duration(of: source)
         let destination = directory.appendingPathComponent("audio.m4a")
 
+        if isAudio && !isVideo {
+            let name = "audio.\(ext.isEmpty ? "m4a" : ext)"
+            let target = directory.appendingPathComponent(name)
+            do {
+                if FileManager.default.fileExists(atPath: target.path) {
+                    try FileManager.default.removeItem(at: target)
+                }
+                try FileManager.default.copyItem(at: source, to: target)
+                return Result(
+                    fileName: name,
+                    duration: duration,
+                    title: title.isEmpty ? "読み込みメモ" : title
+                )
+            } catch {
+                throw ImportError.copyFailed
+            }
+        }
         if await exportM4A(from: source, to: destination) {
             let exportedDuration = self.duration(of: destination)
             return Result(

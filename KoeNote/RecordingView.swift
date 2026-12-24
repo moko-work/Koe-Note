@@ -14,10 +14,6 @@ struct RecordingView: View {
                 header
                 Divider()
                 transcript
-                if !recorder.bookmarks.isEmpty {
-                    Divider()
-                    bookmarkBar
-                }
                 Divider()
                 controls
             }
@@ -39,8 +35,6 @@ struct RecordingView: View {
                     dismiss()
                 }
                 Button("録音を続ける", role: .cancel) {}
-            } message: {
-                Text("この録音は保存されません。保存する場合は「停止して保存」を押してください。")
             }
             .task {
                 guard !started else { return }
@@ -52,30 +46,30 @@ struct RecordingView: View {
     }
 
     private var header: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             Text(Format.time(recorder.elapsed))
                 .font(.system(size: 44, weight: .semibold, design: .rounded).monospacedDigit())
+                .lineLimit(1)
             HStack(spacing: 6) {
                 Circle()
                     .fill(recorder.isPaused ? Color.gray : Color.red)
                     .frame(width: 9, height: 9)
                 Text(recorder.isPaused ? "一時停止中" : "録音中")
                     .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
                 if recorder.isSilent && !recorder.isPaused {
-                    Text("・ 無音を検知しています")
+                    Text("無音")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
-            levelMeter
-            if recorder.freeBytes < 2_000_000_000 {
-                Label(
-                    "空き容量が少なくなっています（残り約\(Format.bytes(recorder.freeBytes))）。録音時間に固定の上限はありませんが、端末の容量が制約になります。",
-                    systemImage: "exclamationmark.triangle"
-                )
-                .font(.caption)
-                .foregroundStyle(Color.accentOrange)
-                .multilineTextAlignment(.center)
+            waveform
+            if recorder.freeBytes > 0 && recorder.freeBytes < 2_000_000_000 {
+                Label("空き容量 残り約\(Format.bytes(recorder.freeBytes))", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(Color.themeAccent)
+                    .lineLimit(1)
             }
             if let message = recorder.errorMessage {
                 Text(message)
@@ -85,25 +79,23 @@ struct RecordingView: View {
             }
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
     }
 
-    private var levelMeter: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("入力レベル")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.subtleBackground)
-                    Capsule()
-                        .fill(recorder.isSilent ? Color.gray : Color.accentOrange)
-                        .frame(width: proxy.size.width * CGFloat(min(max(recorder.level, 0), 1)))
-                }
+    private var waveform: some View {
+        HStack(alignment: .center, spacing: 3) {
+            ForEach(0..<56, id: \.self) { index in
+                let value = index < recorder.levelHistory.count
+                    ? recorder.levelHistory[recorder.levelHistory.count - 1 - index]
+                    : 0
+                Capsule()
+                    .fill(recorder.isPaused ? Color.gray.opacity(0.5) : Color.themeAccent)
+                    .frame(width: 3, height: 4 + CGFloat(min(max(value, 0), 1)) * 36)
             }
-            .frame(height: 8)
-            .animation(.linear(duration: 0.1), value: recorder.level)
         }
+        .frame(height: 44)
+        .animation(.linear(duration: 0.15), value: recorder.levelHistory.count)
+        .accessibilityHidden(true)
     }
 
     private var transcript: some View {
@@ -111,7 +103,7 @@ struct RecordingView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 14) {
                     if recorder.confirmed.isEmpty && recorder.provisional.isEmpty {
-                        Text("話すそばから、ここに文字が表示されます。薄い文字は確定前の内容です。")
+                        Text("話すと、ここに文字が出ます")
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -135,6 +127,7 @@ struct RecordingView: View {
             Text(Format.time(segment.start))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
                 .frame(width: 52, alignment: .trailing)
             Text(segment.text)
                 .font(.body)
@@ -149,73 +142,58 @@ struct RecordingView: View {
         }
     }
 
-    private var bookmarkBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(recorder.bookmarks) { bookmark in
-                    Label(Format.time(bookmark.time), systemImage: "bookmark.fill")
-                        .font(.caption.monospacedDigit())
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.subtleBackground, in: Capsule())
+    private var controls: some View {
+        HStack(alignment: .center) {
+            Button {
+                if recorder.isPaused {
+                    recorder.resume()
+                } else {
+                    recorder.pause()
+                }
+            } label: {
+                Image(systemName: recorder.isPaused ? "play.fill" : "pause.fill")
+                    .font(.title2)
+                    .frame(width: 56, height: 56)
+                    .background(Color.subtleBackground, in: Circle())
+            }
+            .accessibilityLabel(recorder.isPaused ? "再開" : "一時停止")
+
+            Spacer()
+
+            Button {
+                finish()
+            } label: {
+                ZStack {
+                    Circle()
+                        .stroke(Color.red, lineWidth: 4)
+                        .frame(width: 84, height: 84)
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.red)
+                        .frame(width: 32, height: 32)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
+            .accessibilityLabel("完了")
+
+            Spacer()
+
+            Button {
+                finish()
+            } label: {
+                Image(systemName: "checkmark")
+                    .font(.title2.weight(.semibold))
+                    .frame(width: 56, height: 56)
+                    .background(Color.subtleBackground, in: Circle())
+            }
+            .accessibilityLabel("完了")
         }
+        .padding(.horizontal, 36)
+        .padding(.vertical, 16)
+        .background(.bar)
     }
 
-    private var controls: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Button {
-                    recorder.addBookmark()
-                } label: {
-                    Label("ブックマーク", systemImage: "bookmark")
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.bordered)
-                .disabled(recorder.isPaused)
-
-                if recorder.isPaused {
-                    Button {
-                        recorder.resume()
-                    } label: {
-                        Label("再開", systemImage: "play.fill")
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.bordered)
-                } else {
-                    Button {
-                        recorder.pause()
-                    } label: {
-                        Label("一時停止", systemImage: "pause.fill")
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                    }
-                    .buttonStyle(.bordered)
-                }
-            }
-            Button {
-                let memo = recorder.stop(store: store)
-                onFinish(memo)
-                dismiss()
-            } label: {
-                Label("停止して保存", systemImage: "stop.fill")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.accentOrange, in: RoundedRectangle(cornerRadius: 12))
-            }
-            Text("一時停止は録音を続けられます。停止して保存すると、録音全体から最終的なメモが作られます。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(20)
-        .background(.bar)
+    private func finish() {
+        let memo = recorder.stop(store: store)
+        onFinish(memo)
+        dismiss()
     }
 }

@@ -5,6 +5,7 @@ struct KoeNoteApp: App {
     @StateObject private var store = Store()
     @StateObject private var speech = SpeechEngine()
     @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("themeColor") private var themeColor = "orange"
 
     var body: some Scene {
         WindowGroup {
@@ -16,7 +17,7 @@ struct KoeNoteApp: App {
                 SettingsView()
                     .tabItem { Label("設定", systemImage: "gearshape") }
             }
-            .tint(.accentOrange)
+            .tint((ThemeColor(rawValue: themeColor) ?? .orange).color)
             .preferredColorScheme(Appearance.colorScheme(appearance))
             .environmentObject(store)
             .environmentObject(speech)
@@ -25,7 +26,7 @@ struct KoeNoteApp: App {
                 Button("復旧する") { store.acceptRecovery() }
                 Button("破棄する", role: .destructive) { store.discardRecovery() }
             } message: {
-                Text("前回、保存が終わる前に終了した録音が見つかりました。復旧するとメモとして保存され、文字起こしが始まります。")
+                Text("保存が終わる前に終了した録音があります。")
             }
         }
     }

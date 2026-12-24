@@ -23,7 +23,7 @@ struct MemoDetail: View {
                 ContentUnavailableView(
                     "メモが見つかりません",
                     systemImage: "note.text",
-                    description: Text("このメモは削除された可能性があります。")
+                    description: Text("削除された可能性があります")
                 )
             }
         }
@@ -90,6 +90,11 @@ struct MemoDetail: View {
                                         .background(Color.subtleBackground, in: Capsule())
                                     }
                                     .buttonStyle(.plain)
+                                    .contextMenu {
+                                        Button(role: .destructive) {
+                                            deleteBookmark(memo, bookmark)
+                                        } label: { Label("削除", systemImage: "trash") }
+                                    }
                                 }
                             }
                         }
@@ -100,7 +105,7 @@ struct MemoDetail: View {
                     if memo.segments.isEmpty {
                         Text(emptyText(memo)).foregroundStyle(.secondary)
                     } else if filteredSegments(memo).isEmpty {
-                        Text("検索条件に合う文はありません。").foregroundStyle(.secondary)
+                        Text("検索条件に合う文はありません").foregroundStyle(.secondary)
                     } else {
                         ForEach(filteredSegments(memo)) { segment in
                             segmentRow(memo, segment)
@@ -187,7 +192,7 @@ struct MemoDetail: View {
         case .queued, .processing:
             HStack(spacing: 8) {
                 ProgressView()
-                Text(memo.state == .queued ? "処理待ちです。" : "文字起こし中です。")
+                Text(memo.state == .queued ? "処理待ち" : "文字起こし中")
                     .font(.subheadline)
             }
         case .failed:
@@ -199,7 +204,7 @@ struct MemoDetail: View {
                     .buttonStyle(.bordered)
             }
         case .recording:
-            Text("録音中です。").font(.subheadline).foregroundStyle(.secondary)
+            Text("録音中").font(.subheadline).foregroundStyle(.secondary)
         case .done:
             EmptyView()
         }
@@ -207,9 +212,9 @@ struct MemoDetail: View {
 
     private func emptyText(_ memo: Memo) -> String {
         switch memo.state {
-        case .queued, .processing: return "文字起こしが終わると、ここに文章が表示されます。"
-        case .failed: return "文字起こしの結果がありません。再文字起こしをお試しください。"
-        default: return "文字起こしの結果がありません。"
+        case .queued, .processing: return "文字起こし中…"
+        case .failed: return "文字起こしの結果がありません"
+        default: return "文字起こしの結果がありません"
         }
     }
 
@@ -226,7 +231,7 @@ struct MemoDetail: View {
     private func segmentRow(_ memo: Memo, _ segment: Segment) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Rectangle()
-                .fill(isCurrent(segment) ? Color.accentOrange : Color.clear)
+                .fill(isCurrent(segment) ? Color.themeAccent : Color.clear)
                 .frame(width: 3)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
@@ -236,7 +241,7 @@ struct MemoDetail: View {
                         } label: {
                             Text(memo.speakerName(segment.speakerID))
                                 .font(.caption.weight(.semibold))
-                                .foregroundStyle(Color.accentOrange)
+                                .foregroundStyle(Color.themeAccent)
                         }
                         .buttonStyle(.plain)
                         .disabled(memo.speakers.isEmpty)
@@ -267,6 +272,9 @@ struct MemoDetail: View {
             Button {
                 editingSegment = segment
             } label: { Label("編集", systemImage: "pencil") }
+            Button {
+                addBookmark(memo, time: segment.start)
+            } label: { Label("ブックマークを追加", systemImage: "bookmark") }
             Menu {
                 ForEach(memo.speakers) { speaker in
                     Button(speaker.name) {
@@ -314,7 +322,7 @@ struct MemoDetail: View {
                     ),
                     in: 0...max(total, 0.01)
                 )
-                .tint(.accentOrange)
+                .tint(.themeAccent)
                 Text("-\(Format.time(max(total - player.currentTime, 0)))")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -352,7 +360,7 @@ struct MemoDetail: View {
                 } label: {
                     Image(systemName: player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.system(size: 48))
-                        .foregroundStyle(Color.accentOrange)
+                        .foregroundStyle(Color.themeAccent)
                 }
                 .accessibilityLabel(player.isPlaying ? "一時停止" : "再生")
                 Button {
@@ -361,13 +369,36 @@ struct MemoDetail: View {
                     Image(systemName: "goforward.10").font(.title2)
                 }
                 Spacer()
-                Color.clear.frame(width: 56)
+                Button {
+                    addBookmark(memo, time: player.currentTime)
+                } label: {
+                    Image(systemName: "bookmark").font(.title3)
+                        .frame(width: 56)
+                }
+                .accessibilityLabel("ブックマークを追加")
             }
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 6)
         .background(.bar)
+    }
+
+    private func addBookmark(_ memo: Memo, time: Double) {
+        var updated = memo
+        updated.bookmarks.append(
+            Bookmark(time: time, label: "ブックマーク \(updated.bookmarks.count + 1)")
+        )
+        updated.bookmarks.sort { $0.time < $1.time }
+        updated.updatedAt = Date()
+        store.updateMemo(updated)
+    }
+
+    private func deleteBookmark(_ memo: Memo, _ bookmark: Bookmark) {
+        var updated = memo
+        updated.bookmarks.removeAll { $0.id == bookmark.id }
+        updated.updatedAt = Date()
+        store.updateMemo(updated)
     }
 
     private func rateLabel(_ rate: Float) -> String {
@@ -512,7 +543,7 @@ private struct ExportView: View {
                     }
                 }
                 Section("プレビュー") {
-                    Text(preview.isEmpty ? "書き出す内容がありません。" : preview)
+                    Text(preview.isEmpty ? "書き出す内容がありません" : preview)
                         .font(.caption.monospaced())
                         .textSelection(.enabled)
                         .lineLimit(12)
@@ -522,7 +553,7 @@ private struct ExportView: View {
                         UIPasteboard.general.string = preview
                         copied = true
                     } label: {
-                        Label(copied ? "コピーしました" : "本文をコピー", systemImage: "doc.on.doc")
+                        Label(copied ? "コピーしました" : "コピー", systemImage: "doc.on.doc")
                     }
                     Button {
                         do {
@@ -533,7 +564,7 @@ private struct ExportView: View {
                             errorText = "ファイルを書き出せませんでした。空き容量を確認してください。"
                         }
                     } label: {
-                        Label("ファイルに保存・共有", systemImage: "square.and.arrow.up")
+                        Label("保存・共有", systemImage: "square.and.arrow.up")
                     }
                 }
             }

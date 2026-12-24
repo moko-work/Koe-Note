@@ -5,6 +5,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: Store
     @ObservedObject private var service = TranscriptionService.shared
     @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("themeColor") private var themeColor = "orange"
     @AppStorage("whisperModel") private var whisperModel = WhisperModel.small.rawValue
     @AppStorage("language") private var language = "auto"
     @AppStorage("diarize") private var diarize = true
@@ -47,17 +48,20 @@ struct SettingsView: View {
             }
             .navigationTitle("設定")
         }
-        .fileImporter(
-            isPresented: $showingRestore,
-            allowedContentTypes: [UTType(filenameExtension: "zip") ?? .data, .data],
-            allowsMultipleSelection: false
-        ) { result in
-            switch result {
-            case .success(let urls):
-                pendingRestoreURL = urls.first
-            case .failure:
-                errorText = "バックアップファイルを選べませんでした。"
-            }
+        .sheet(isPresented: $showingRestore) {
+            DocumentPicker(
+                contentTypes: [.data],
+                allowsMultipleSelection: false,
+                onPick: { urls in
+                    showingRestore = false
+                    pendingRestoreURL = urls.first
+                },
+                onError: {
+                    showingRestore = false
+                    errorText = "バックアップファイルを選べませんでした。"
+                }
+            )
+            .ignoresSafeArea()
         }
         .confirmationDialog(
             "バックアップから復元しますか？",
@@ -67,7 +71,7 @@ struct SettingsView: View {
             Button("復元する") { restore() }
             Button("キャンセル", role: .cancel) { pendingRestoreURL = nil }
         } message: {
-            Text("現在のメモに、バックアップの内容が反映されます。大事なメモは先にバックアップを作成してください。")
+            Text("バックアップのメモが追加されます。")
         }
         .confirmationDialog(
             "すべてのメモを削除しますか？",
@@ -77,7 +81,7 @@ struct SettingsView: View {
             Button("すべて削除", role: .destructive) { store.deleteAllMemos() }
             Button("キャンセル", role: .cancel) {}
         } message: {
-            Text("すべての音声と文字起こしが端末から削除されます。この操作は取り消せません。大事なメモは先に書き出すか、バックアップを作成してください。")
+            Text("すべての音声と文字起こしが削除されます。取り消せません。")
         }
         .confirmationDialog(
             "モデルを削除しますか？",
@@ -90,7 +94,7 @@ struct SettingsView: View {
             }
             Button("キャンセル", role: .cancel) { deletingModel = nil }
         } message: {
-            Text("削除しても、メモは消えません。使うときに再びダウンロードできます。")
+            Text("メモは消えません。")
         }
         .confirmationDialog(
             "話者識別モデルを削除しますか？",
@@ -100,7 +104,7 @@ struct SettingsView: View {
             Button("削除", role: .destructive) { service.deleteSpeakerModel() }
             Button("キャンセル", role: .cancel) {}
         } message: {
-            Text("削除しても、メモは消えません。使うときに再びダウンロードできます。")
+            Text("メモは消えません。")
         }
         .sheet(isPresented: Binding(get: { shareURL != nil }, set: { if !$0 { shareURL = nil } })) {
             if let shareURL { ShareSheet(items: [shareURL]) }
@@ -140,26 +144,22 @@ struct SettingsView: View {
             }
             Toggle("話者識別", isOn: $diarize)
             if !service.isModelDownloaded(selectedModel) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("選んだモデルはまだダウンロードされていません。初回だけ通信が必要です。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button("「\(selectedModel.displayName)」をダウンロード") {
-                        Task { await service.downloadModel(selectedModel) }
-                    }
-                    .disabled(downloading)
+                Button {
+                    Task { await service.downloadModel(selectedModel) }
+                } label: {
+                    Label("\(selectedModel.displayName)をダウンロード", systemImage: "arrow.down.circle")
+                        .lineLimit(1)
                 }
+                .disabled(downloading)
             }
             if diarize && !service.isSpeakerDownloaded {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("話者識別モデルはまだダウンロードされていません。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button("話者識別モデルをダウンロード") {
-                        Task { await service.downloadSpeakerModel() }
-                    }
-                    .disabled(downloading)
+                Button {
+                    Task { await service.downloadSpeakerModel() }
+                } label: {
+                    Label("話者識別モデルをダウンロード", systemImage: "arrow.down.circle")
+                        .lineLimit(1)
                 }
+                .disabled(downloading)
             }
         }
     }
@@ -173,7 +173,7 @@ struct SettingsView: View {
         } header: {
             Text("モデル管理")
         } footer: {
-            Text("この端末のメモリは約\(String(format: "%.0f", memoryGB))GBです。おすすめは「\(recommendedModel.displayName)」です。大きなモデルほど正確ですが、容量と処理時間が増えます。")
+            Text("メモリ約\(String(format: "%.0f", memoryGB))GB。おすすめは「\(recommendedModel.displayName)」。")
         }
     }
 
@@ -181,14 +181,14 @@ struct SettingsView: View {
         let downloaded = service.isModelDownloaded(model)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(model.displayName).font(.body.weight(.medium))
+                Text(model.displayName).font(.body.weight(.medium)).lineLimit(1)
                 if model == recommendedModel {
                     Text("推奨")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .background(Color.accentOrange, in: Capsule())
+                        .background(Color.themeAccent, in: Capsule())
                 }
                 Spacer()
                 if downloaded {
@@ -213,7 +213,7 @@ struct SettingsView: View {
             if service.modelState.contains("ダウンロード中") {
                 Text(service.modelState)
                     .font(.caption)
-                    .foregroundStyle(Color.accentOrange)
+                    .foregroundStyle(Color.themeAccent)
             }
         }
         .padding(.vertical, 2)
@@ -250,7 +250,7 @@ struct SettingsView: View {
     private var dataSection: some View {
         Section("保存とデータ") {
             LabeledContent("使用中の容量", value: Format.bytes(store.totalBytes))
-            LabeledContent("保存先", value: "端末内のみ")
+            LabeledContent("保存先", value: "このiPhone内")
             Button {
                 do {
                     shareURL = try Backup.create(store: store)
@@ -258,12 +258,7 @@ struct SettingsView: View {
                     errorText = "バックアップを作成できませんでした。空き容量を確認してください。"
                 }
             } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("バックアップを作成")
-                    Text("メモと音声を1つのファイルに書き出します")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text("バックアップを作成")
             }
             Button("バックアップから復元") { showingRestore = true }
             Button("すべてのメモを削除", role: .destructive) {
@@ -281,7 +276,17 @@ struct SettingsView: View {
                 Text("ダーク").tag("dark")
             }
             .pickerStyle(.segmented)
-            LabeledContent("テーマカラー", value: "オレンジ")
+                        Picker("テーマカラー", selection: $themeColor) {
+                ForEach(ThemeColor.allCases) { theme in
+                    Label {
+                        Text(theme.label)
+                    } icon: {
+                        Image(systemName: "circle.fill")
+                            .foregroundStyle(theme.color)
+                    }
+                    .tag(theme.rawValue)
+                }
+            }
         }
     }
 
@@ -293,12 +298,7 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "chevron.left.forwardslash.chevron.right")
                             .foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("リポジトリ").foregroundStyle(.primary)
-                            Text("KoeNote の開発ページを開きます")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+Text("リポジトリ").foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: "arrow.up.right")
                             .font(.caption)
@@ -311,12 +311,7 @@ struct SettingsView: View {
                     HStack {
                         Image(systemName: "bubble.left.and.bubble.right")
                             .foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Discord").foregroundStyle(.primary)
-                            Text("要望や不具合の連絡先です")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+Text("Discord").foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: "arrow.up.right")
                             .font(.caption)
@@ -350,24 +345,13 @@ struct SettingsView: View {
 private struct HelpView: View {
     var body: some View {
         List {
-            Section("録音と文字起こし") {
-                Text("メモ画面の下にある録音ボタンを押すと録音が始まります。話すそばから文字が表示され、薄い文字は確定前の内容です。「一時停止」は録音を続けられます。「停止して保存」を押すと、録音全体から最終的なメモが作られます。")
-                Text("ブックマークを押すと、その時刻に目印が付きます。メモを開いてブックマークをタップすると、その位置から再生できます。")
-            }
-            Section("読み込み") {
-                Text("音声ファイルや動画ファイルは、複数をまとめて読み込めます。読み込んだ順に処理待ちへ入り、順番に文字起こしされます。")
-            }
-            Section("メモの編集と再生") {
-                Text("文やタイムスタンプをタップすると、その位置から再生できます。本文をタップすると言葉を修正できます。長押しすると、コピーや話者の変更ができます。")
-                Text("話者の名前をタップすると名前を変更でき、同じ話者の名前はまとめて変わります。")
-            }
-            Section("書き出しと保存") {
-                Text("メモはテキスト、Markdown、SRT字幕で書き出せます。タイムスタンプや話者ラベルを含めるかどうかを選べます。")
-                Text("録音も文字起こしも端末の中だけに保存されます。アプリを削除するとメモも消えるため、大事なものは書き出すか、設定からバックアップを作成してください。")
-            }
-            Section("モデル") {
-                Text("文字起こしモデルは初回だけダウンロードが必要です。大きなモデルほど正確ですが、容量と処理時間が増えます。設定のモデル管理で、端末に合った推奨モデルを確認できます。")
-            }
+            Label("マイクを押して録音。話すと文字が出ます", systemImage: "mic.fill")
+            Label("文をタップで、その位置から再生", systemImage: "play.circle")
+            Label("本文をタップで修正、長押しでコピー", systemImage: "pencil")
+            Label("再生中にしおりでブックマーク", systemImage: "bookmark")
+            Label("音声・動画ファイルも読み込めます", systemImage: "square.and.arrow.down")
+            Label("モデルは初回だけダウンロード", systemImage: "arrow.down.circle")
+            Label("大事なメモは書き出し・バックアップを", systemImage: "square.and.arrow.up")
         }
         .navigationTitle("使い方")
         .navigationBarTitleDisplayMode(.inline)

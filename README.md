@@ -14,12 +14,12 @@ KoeNote is an offline voice memo app for iPhone and iPad (iOS 17 or later). Reco
 - Read aloud: paste or import text, pick one of two voices (Mio or Yamato), adjust speed and pitch, preview, and follow along as each sentence is highlighted
 - Save read-aloud audio as WAV or M4A, and replay past readings from the history
 - Back up and restore your memos
-- Light, dark, or system appearance
+- Light, dark, or system appearance, with three theme colors
 
 ## How to use
 
 1. Tap the record button on the Memo tab and speak. When you stop, transcription starts automatically.
-2. Open a memo to read the transcript. Tap a timestamp to play from that point.
+2. Open a memo to read the transcript. Tap a sentence to play from there, and add bookmarks while listening.
 3. On the Read Aloud tab, enter or import text, choose a voice, and tap Read Aloud.
 4. In Settings, choose the transcription model and language, and manage downloaded models.
 

@@ -35,8 +35,8 @@ struct MemoList: View {
                         searchText.isEmpty ? "メモがありません" : "見つかりませんでした",
                         systemImage: "note.text",
                         description: Text(searchText.isEmpty
-                            ? "下の録音ボタンから録音するか、音声・動画ファイルを読み込んでください。"
-                            : "検索条件に合うメモはありません。")
+                            ? "マイクを押して録音"
+                            : "検索条件に合うメモはありません")
                     )
                 } else {
                     List {
@@ -51,7 +51,7 @@ struct MemoList: View {
                                                 .font(.caption).foregroundStyle(.secondary)
                                         }
                                         ProgressView(value: min(max(job.progress, 0), 1))
-                                            .tint(.accentOrange)
+                                            .tint(.themeAccent)
                                         Text(job.stage)
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
@@ -76,7 +76,7 @@ struct MemoList: View {
                                         Button { share(memo) } label: {
                                             Label("共有", systemImage: "square.and.arrow.up")
                                         }
-                                        .tint(.accentOrange)
+                                        .tint(.themeAccent)
                                     }
                                     .contextMenu {
                                         Button {
@@ -124,17 +124,20 @@ struct MemoList: View {
             RecordingView { memo in finishedMemoID = memo?.id }
                 .environmentObject(store)
         }
-        .fileImporter(
-            isPresented: $showingImporter,
-            allowedContentTypes: [.audio, .movie, .mpeg4Movie, .quickTimeMovie],
-            allowsMultipleSelection: true
-        ) { result in
-            switch result {
-            case .success(let urls):
-                store.importFiles(urls)
-            case .failure:
-                errorText = "ファイルを読み込めませんでした。もう一度お試しください。"
-            }
+        .sheet(isPresented: $showingImporter) {
+            DocumentPicker(
+                contentTypes: [.audio, .movie, .video, .mpeg4Movie, .quickTimeMovie, .data],
+                allowsMultipleSelection: true,
+                onPick: { urls in
+                    showingImporter = false
+                    store.importFiles(urls)
+                },
+                onError: {
+                    showingImporter = false
+                    errorText = "ファイルを読み込めませんでした。もう一度お試しください。"
+                }
+            )
+            .ignoresSafeArea()
         }
         .confirmationDialog(
             "メモを削除しますか？",
@@ -147,7 +150,7 @@ struct MemoList: View {
             }
             Button("キャンセル", role: .cancel) { pendingDelete = nil }
         } message: {
-            Text("音声と文字起こしが端末から削除されます。この操作は取り消せません。大事なメモは先に書き出してください。")
+            Text("音声と文字起こしが削除されます。取り消せません。")
         }
         .alert("名前を変更", isPresented: Binding(
             get: { renaming != nil }, set: { if !$0 { renaming = nil } }
@@ -194,6 +197,7 @@ struct MemoList: View {
             }
             .font(.caption)
             .foregroundStyle(.secondary)
+            .lineLimit(1)
             if !memo.preview.isEmpty {
                 Text(memo.preview)
                     .font(.subheadline)
@@ -212,41 +216,41 @@ struct MemoList: View {
         case .recording:
             Text("・ 録音中").foregroundStyle(.red)
         case .queued:
-            Text("・ 処理待ち").foregroundStyle(Color.accentOrange)
+            Text("・ 処理待ち").foregroundStyle(Color.themeAccent)
         case .processing:
-            Text("・ 文字起こし中").foregroundStyle(Color.accentOrange)
+            Text("・ 文字起こし中").foregroundStyle(Color.themeAccent)
         case .failed:
             Text("・ 失敗").foregroundStyle(.red)
         }
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 16) {
+        HStack(alignment: .center) {
             Button {
                 showingImporter = true
             } label: {
-                Label("読み込み", systemImage: "square.and.arrow.down")
-                    .font(.subheadline.weight(.medium))
+                Image(systemName: "square.and.arrow.down")
+                    .font(.title3)
+                    .frame(width: 52, height: 52)
             }
-            .buttonStyle(.bordered)
+            .accessibilityLabel("ファイルを読み込む")
             Spacer()
             Button {
                 showingRecorder = true
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "mic.fill")
-                    Text("録音").fontWeight(.semibold)
-                }
-                .font(.title3)
-                .foregroundStyle(.white)
-                .padding(.horizontal, 36)
-                .padding(.vertical, 16)
-                .background(Color.accentOrange, in: Capsule())
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 32, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 76, height: 76)
+                    .background(Color.themeAccent, in: Circle())
+                    .shadow(color: Color.themeAccent.opacity(0.35), radius: 10, y: 4)
             }
             .accessibilityLabel("録音を開始")
+            Spacer()
+            Color.clear.frame(width: 52, height: 52)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 8)
         .background(.bar)
     }
 

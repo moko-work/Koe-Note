@@ -38,12 +38,20 @@ struct ReadAloudView: View {
         .onChange(of: text) { _, _ in
             if controller.phase == .idle { controller.clearResult() }
         }
-        .fileImporter(
-            isPresented: $importing,
-            allowedContentTypes: [.plainText, .text],
-            allowsMultipleSelection: false
-        ) { result in
-            importText(result)
+        .sheet(isPresented: $importing) {
+            DocumentPicker(
+                contentTypes: [.plainText, .text, .data],
+                allowsMultipleSelection: false,
+                onPick: { urls in
+                    importing = false
+                    importText(.success(urls))
+                },
+                onError: {
+                    importing = false
+                    controller.errorMessage = "ファイルの読み込みに失敗しました"
+                }
+            )
+            .ignoresSafeArea()
         }
         .sheet(item: $shareItem) { item in
             ReadAloudShareSheet(url: item.url)
@@ -67,7 +75,7 @@ struct ReadAloudView: View {
                 Button {
                     importing = true
                 } label: {
-                    Label("ファイルから読み込む", systemImage: "doc.text")
+                    Label("読み込む", systemImage: "doc.text").lineLimit(1)
                 }
                 if !text.isEmpty {
                     Button("消去", role: .destructive) { text = "" }
@@ -109,7 +117,7 @@ struct ReadAloudView: View {
                 }
             } label: {
                 Label(
-                    controller.phase == .previewing ? "試聴を止める" : "試聴する",
+                    controller.phase == .previewing ? "停止" : "試聴",
                     systemImage: controller.phase == .previewing ? "stop.fill" : "play.circle"
                 )
             }
@@ -137,7 +145,7 @@ struct ReadAloudView: View {
                         value: Double(controller.generatedCount),
                         total: Double(max(controller.sentences.count, 1))
                     )
-                    Text("音声を生成しています（\(controller.generatedCount)／\(controller.sentences.count)文）")
+                    Text("生成中 \(controller.generatedCount)／\(controller.sentences.count)")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -149,28 +157,29 @@ struct ReadAloudView: View {
                         text: text, voice: voice, speed: speed, pitch: pitch
                     )
                 } label: {
-                    Label("読み上げ", systemImage: "play.fill")
+                    Label("読み上げ", systemImage: "play.fill").lineLimit(1)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.accentOrange)
+                .tint(.themeAccent)
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     || controller.phase != .idle)
                 Button {
                     controller.togglePause()
                 } label: {
-                    Label(
-                        controller.phase == .paused ? "再開" : "一時停止",
-                        systemImage: controller.phase == .paused ? "play.fill" : "pause.fill"
-                    )
+                    Image(systemName: controller.phase == .paused ? "play.fill" : "pause.fill")
+                        .frame(width: 28)
                 }
+                .accessibilityLabel(controller.phase == .paused ? "再開" : "一時停止")
                 .buttonStyle(.bordered)
                 .disabled(controller.phase != .playing && controller.phase != .paused)
                 Button {
                     controller.stop()
                 } label: {
-                    Label("停止", systemImage: "stop.fill")
+                    Image(systemName: "stop.fill")
+                        .frame(width: 28)
                 }
+                .accessibilityLabel("停止")
                 .buttonStyle(.bordered)
                 .disabled(controller.phase == .idle)
             }
@@ -194,7 +203,7 @@ struct ReadAloudView: View {
                     .foregroundStyle(index == controller.currentSentence ? .primary : .secondary)
                     .listRowBackground(
                         index == controller.currentSentence
-                            ? Color.accentOrange.opacity(0.18)
+                            ? Color.themeAccent.opacity(0.18)
                             : Color.clear
                     )
                     .id("sentence-\(index)")
@@ -207,11 +216,11 @@ struct ReadAloudView: View {
             HStack(spacing: 12) {
                 Button {
                     if let url = controller.savedWAV {
-                        controller.noticeMessage = "「ファイル」アプリのKoeNote内「読み上げ」フォルダに保存しました"
+                        controller.noticeMessage = "ファイルに保存しました"
                         shareItem = ReadAloudShareItem(url: url)
                     }
                 } label: {
-                    Label("WAVで保存", systemImage: "square.and.arrow.down")
+                    Label("WAV", systemImage: "square.and.arrow.down").lineLimit(1)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -223,16 +232,13 @@ struct ReadAloudView: View {
                         }
                     }
                 } label: {
-                    Label(controller.isConverting ? "変換中" : "M4Aで保存", systemImage: "square.and.arrow.down")
+                    Label(controller.isConverting ? "変換中" : "M4A", systemImage: "square.and.arrow.down").lineLimit(1)
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .disabled(controller.savedWAV == nil || controller.isConverting
                     || controller.phase == .generating)
             }
-            Text("生成した音声は「ファイル」アプリのKoeNote内「読み上げ」フォルダに保存されます。")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -267,7 +273,7 @@ struct ReadAloudView: View {
                         } label: {
                             Image(systemName: "play.circle.fill")
                                 .font(.title2)
-                                .foregroundStyle(Color.accentOrange)
+                                .foregroundStyle(Color.themeAccent)
                         }
                         .buttonStyle(.borderless)
                         .disabled(controller.phase != .idle)
@@ -430,7 +436,7 @@ final class ReadAloudController: NSObject, ObservableObject, AVAudioPlayerDelega
                     id: UUID(), text: text, voice: voice,
                     createdAt: Date(), audioFileName: url.lastPathComponent
                 ))
-                self.noticeMessage = "「ファイル」アプリのKoeNote内「読み上げ」フォルダに保存しました"
+                self.noticeMessage = "ファイルに保存しました"
                 self.playClip(at: 0)
             } catch is CancellationError {
                 guard let self, self.sessionID == session else { return }
@@ -491,7 +497,7 @@ final class ReadAloudController: NSObject, ObservableObject, AVAudioPlayerDelega
         guard let wav = savedWAV, !isConverting else { return nil }
         let m4a = wav.deletingPathExtension().appendingPathExtension("m4a")
         if FileManager.default.fileExists(atPath: m4a.path) {
-            noticeMessage = "「ファイル」アプリのKoeNote内「読み上げ」フォルダに保存しました"
+            noticeMessage = "ファイルに保存しました"
             return m4a
         }
         isConverting = true
@@ -515,7 +521,7 @@ final class ReadAloudController: NSObject, ObservableObject, AVAudioPlayerDelega
             errorMessage = "M4Aへの変換に失敗しました"
             return nil
         }
-        noticeMessage = "「ファイル」アプリのKoeNote内「読み上げ」フォルダに保存しました"
+        noticeMessage = "ファイルに保存しました"
         return m4a
     }
 

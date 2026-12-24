@@ -186,6 +186,7 @@ final class Recorder: ObservableObject {
     @Published var isPaused = false
     @Published var elapsed: Double = 0
     @Published var level: Float = 0
+    @Published var levelHistory: [Float] = []
     @Published var isSilent = false
     @Published var confirmed: [Segment] = []
     @Published var provisional: [Segment] = []
@@ -279,6 +280,7 @@ final class Recorder: ObservableObject {
         bookmarks = []
         elapsed = 0
         level = 0
+        levelHistory = []
         isSilent = false
         isPaused = false
         wasInterrupted = false
@@ -336,14 +338,6 @@ final class Recorder: ObservableObject {
             wasInterrupted = false
         } catch {
             errorMessage = "録音を再開できませんでした。もう一度お試しください。"
-        }
-    }
-
-    func addBookmark() {
-        guard isRecording else { return }
-        bookmarks.append(Bookmark(time: elapsed, label: "ブックマーク \(bookmarks.count + 1)"))
-        if let activeStore {
-            saveSnapshot(store: activeStore)
         }
     }
 
@@ -420,6 +414,10 @@ final class Recorder: ObservableObject {
                 if !self.isPaused {
                     self.elapsed = self.core.elapsed
                     self.level = max(self.core.level, self.level * 0.65)
+                    self.levelHistory.append(self.level)
+                    if self.levelHistory.count > 56 {
+                        self.levelHistory.removeFirst(self.levelHistory.count - 56)
+                    }
                     self.isSilent = self.elapsed > 3 && self.elapsed - self.core.silentSince > 5
                     if tick % 16 == 0 {
                         self.transcribeLiveWindow()
