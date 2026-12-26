@@ -4,6 +4,10 @@
 
 KoeNote is an offline voice memo app for iPhone and iPad (iOS 17 or later). Record a meeting or lecture, read the transcript with speaker labels, and have any text read aloud — all on your device.
 
+## Download
+
+Get `KoeNote-unsigned.ipa` from the [latest release](https://github.com/moko-work/Koe-Note/releases/latest). The IPA is unsigned, so sign and install it with your own signing tool.
+
 ## Features
 
 - Record voice memos and transcribe them on-device in about 100 languages
@@ -35,6 +39,10 @@ After the models you use are downloaded, recording, transcription, and read-alou
 Memos are stored inside the app. Exported transcripts, read-aloud audio, and backups are saved in the KoeNote folder in the Files app, where you can copy or share them.
 
 Deleting the app deletes your memos and downloaded models. Export or back up anything important before deleting.
+
+## License
+
+Personal use and modification are allowed. Redistribution is not permitted. See [LICENSE](LICENSE) for details.
 
 ## Credits
 
